@@ -105,6 +105,9 @@ const BROWSER_HEADERS = {
   'Accept': 'text/html,audio/*,*/*;q=0.5',
   'Accept-Language': 'ru-RU,ru;q=0.9',
   'Referer': 'https://bible.by/',
+  'Sec-Fetch-Dest': 'audio',
+  'Sec-Fetch-Mode': 'no-cors',
+  'Sec-Fetch-Site': 'same-origin',
 };
 
 // ---- fetch (native: CapacitorHttp with browser headers, since bible.by rejects plain requests) ----
@@ -204,11 +207,11 @@ async function renderTracks() {
           const blob = await fetchAudio(t.url);
           await saveFile(t.file, blob);
           t.downloaded = true;
-          update();
         } catch (e) {
           state.textContent = 'ошибка: ' + (e.message || 'сеть');
         }
         btn.disabled = false;
+        update();
         if (t.downloaded) play(i);
       } else {
         play(i);
