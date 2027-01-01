@@ -41,15 +41,18 @@ function fmt(s) {
 const isNative = !!(window.Capacitor && window.Capacitor.isPluginAvailable && window.Capacitor.isPluginAvailable('Filesystem'));
 const memStore = {};
 const DIR = '1YearBible';
+// Directory enums are not reachable via window.Capacitor.Plugins; use raw string values.
+const DIR_DOCS = 'DOCUMENTS';
+const DIR_DATA = 'DATA';
 
 async function saveFile(name, blob) {
   if (isNative) {
-    const { Filesystem, Directory } = window.Capacitor.Plugins;
+    const { Filesystem } = window.Capacitor.Plugins;
     const b64 = await blobToBase64(blob);
     try {
-      await Filesystem.writeFile({ path: `${DIR}/${name}`, data: b64, directory: Directory.Documents, recursive: true });
+      await Filesystem.writeFile({ path: `${DIR}/${name}`, data: b64, directory: DIR_DOCS, recursive: true });
     } catch (e) {
-      await Filesystem.writeFile({ path: `${DIR}/${name}`, data: b64, directory: Directory.Data, recursive: true });
+      await Filesystem.writeFile({ path: `${DIR}/${name}`, data: b64, directory: DIR_DATA, recursive: true });
     }
   } else {
     memStore[name] = URL.createObjectURL(blob);
@@ -58,20 +61,24 @@ async function saveFile(name, blob) {
 
 async function readFile(name) {
   if (isNative) {
-    const { Filesystem, Directory } = window.Capacitor.Plugins;
+    const { Filesystem } = window.Capacitor.Plugins;
+    let result;
     try {
-      return await Filesystem.readFile({ path: `${DIR}/${name}`, directory: Directory.Documents });
+      result = await Filesystem.readFile({ path: `${DIR}/${name}`, directory: DIR_DOCS });
     } catch (e) {
-      return await Filesystem.readFile({ path: `${DIR}/${name}`, directory: Directory.Data });
+      result = await Filesystem.readFile({ path: `${DIR}/${name}`, directory: DIR_DATA });
     }
+    const data = typeof result === 'string' ? result : result.data;
+    if (typeof data === 'string' && data.startsWith('blob:')) return data;
+    return `data:audio/mpeg;base64,${data}`;
   }
   return memStore[name] || null;
 }
 
 async function fileExists(name) {
   if (isNative) {
-    const { Filesystem, Directory } = window.Capacitor.Plugins;
-    for (const dir of [Directory.Documents, Directory.Data]) {
+    const { Filesystem } = window.Capacitor.Plugins;
+    for (const dir of [DIR_DOCS, DIR_DATA]) {
       try { await Filesystem.stat({ path: `${DIR}/${name}`, directory: dir }); return true; } catch (e) {}
     }
     return false;
