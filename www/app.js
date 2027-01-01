@@ -208,14 +208,15 @@ async function renderTracks() {
     const btn = li.querySelector('.dl-btn');
     const state = li.querySelector('.track-state');
     const update = () => {
-      btn.textContent = t.downloaded ? 'Слушать' : 'Скачать';
+      btn.innerHTML = t.downloaded
+        ? '<i class="fa-solid fa-play"></i>Слушать'
+        : '<i class="fa-solid fa-download"></i>Скачать';
       btn.classList.toggle('done', t.downloaded);
-      state.textContent = t.downloaded ? 'офлайн' : 'нужно скачать';
     };
     update();
     btn.onclick = async () => {
       if (!t.downloaded) {
-        btn.textContent = '…';
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
         btn.disabled = true;
         try {
           const blob = await fetchAudio(t.url);
@@ -261,8 +262,11 @@ function stopPlayback() {
 }
 
 els.play.onclick = () => (audio.paused ? audio.play() : audio.pause());
-audio.onplay = () => els.play.textContent = '⏸';
-audio.onpause = () => els.play.textContent = '▶';
+function setPlayIcon() {
+  els.play.innerHTML = audio.paused ? '<i class="fa-solid fa-play"></i>' : '<i class="fa-solid fa-pause"></i>';
+}
+audio.onplay = setPlayIcon;
+audio.onpause = setPlayIcon;
 els.next.onclick = () => playNext(1);
 els.prev.onclick = () => playNext(-1);
 function playNext(dir) {
@@ -273,7 +277,7 @@ function playNext(dir) {
 }
 els.repeat.onclick = () => {
   repeatMode = (repeatMode + 1) % 3;
-  els.repeat.textContent = ['🔁 выкл', '🔁 все', '🔁 одна'][repeatMode];
+  els.repeat.querySelector('#repeatLabel').textContent = ['', 'все', 'одна'][repeatMode];
   els.repeat.classList.toggle('on', repeatMode > 0);
 };
 audio.loop = false;

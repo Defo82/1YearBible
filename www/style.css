@@ -1,18 +1,23 @@
 :root {
-  --bg: #fafafa;
+  --bg: #f4f6fa;
   --card: #ffffff;
-  --text: #1a1a1a;
-  --muted: #777;
-  --accent: #1a6dd8;
-  --border: #e2e2e2;
+  --text: #17233d;
+  --muted: #8a94a8;
+  --accent: #2f6fed;
+  --accent-dark: #1e56c8;
+  --accent-soft: #e8effd;
+  --border: #e3e8f0;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #111;
-    --card: #1d1d1d;
-    --text: #f0f0f0;
-    --muted: #999;
-    --border: #333;
+    --bg: #10151f;
+    --card: #1a2130;
+    --text: #eef1f7;
+    --muted: #8b94a7;
+    --accent: #4d82f5;
+    --accent-dark: #2f6fed;
+    --accent-soft: #22304a;
+    --border: #2a3448;
   }
 }
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -20,30 +25,41 @@ body {
   font-family: system-ui, sans-serif;
   background: var(--bg);
   color: var(--text);
-  padding-bottom: 120px;
+  padding-bottom: 130px;
 }
 header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  padding: max(14px, env(safe-area-inset-top)) 12px 10px;
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(0,0,0,.15);
+}
+.header-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 12px;
-  background: var(--card);
-  border-bottom: 1px solid var(--border);
-  position: sticky;
-  top: 0;
-  z-index: 5;
 }
-#dayTitle { font-weight: 600; text-align: center; flex: 1; }
+#dayTitle {
+  font-weight: 600;
+  text-align: center;
+  flex: 1;
+  font-size: 16px;
+  color: #fff;
+}
 .nav-btn {
   border: none;
   background: none;
-  font-size: 24px;
-  color: var(--accent);
-  padding: 4px 12px;
+  font-size: 16px;
+  color: #fff;
+  padding: 6px 14px;
+  border-radius: 10px;
 }
+.nav-btn:active { background: rgba(255,255,255,.15); }
 #status {
-  padding: 10px 12px;
+  padding: 10px 14px;
   color: var(--muted);
   font-size: 14px;
 }
@@ -52,24 +68,33 @@ header {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 14px 12px;
+  padding: 12px 14px;
   background: var(--card);
   border-bottom: 1px solid var(--border);
 }
-.track-name { flex: 1; }
+.track-name { flex: 1; font-size: 15px; }
 .track-state { color: var(--muted); font-size: 12px; }
 .dl-btn {
-  border: 1px solid var(--accent);
-  background: none;
-  color: var(--accent);
-  padding: 6px 12px;
-  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 112px;
+  justify-content: center;
+  padding: 8px 14px;
+  border-radius: 20px;
   font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--text);
 }
+.dl-btn i { font-size: 12px; }
 .dl-btn.done {
-  border-color: var(--border);
-  color: var(--muted);
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
 }
+.dl-btn:disabled { opacity: .6; }
 #player {
   position: fixed;
   bottom: 0;
@@ -77,13 +102,28 @@ header {
   right: 0;
   background: var(--card);
   border-top: 1px solid var(--border);
-  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
+  box-shadow: 0 -2px 10px rgba(0,0,0,.08);
 }
 #player.hidden { display: none; }
-.now-playing { font-size: 14px; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.now-playing {
+  font-size: 14px;
+  margin-bottom: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  color: var(--accent);
+}
 .time-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
-#seek { width: 100%; margin: 4px 0; }
-.controls { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 6px; }
+#seek { width: 100%; margin: 4px 0; accent-color: var(--accent); }
+.controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 26px;
+  margin-top: 8px;
+}
 .controls button {
   border: none;
   background: none;
@@ -91,5 +131,14 @@ header {
   font-size: 20px;
   padding: 6px;
 }
-#btnPlay { font-size: 30px; color: var(--accent); }
+#btnPlay {
+  font-size: 22px;
+  color: #fff;
+  background: var(--accent);
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+}
+#btnRepeat { color: var(--muted); }
 #btnRepeat.on { color: var(--accent); }
+#repeatLabel { font-size: 12px; margin-left: 5px; vertical-align: middle; }
