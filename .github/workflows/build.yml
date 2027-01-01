@@ -21,7 +21,7 @@ jobs:
           java-version: 17
 
       - name: Install dependencies
-        run: npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/filesystem
+        run: npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/filesystem@7
 
       - name: Add Android platform
         run: npx cap add android
