@@ -7,17 +7,24 @@
 - `capacitor.config.json` — конфиг Capacitor
 - `android/` — создаётся командой `npx cap add android`
 
-## Сборка APK (один раз установить окружение)
-1. Установите [Node.js LTS](https://nodejs.org), [JDK 17](https://adoptium.net) и [Android Studio](https://developer.android.com/studio) (или только Android SDK cmdline-tools; API 34).
-2. В папке проекта:
-   ```
-   npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/filesystem
-   npx cap init  (уже сделано — capacitor.config.json готов)
-   npx cap add android
-   npx cap sync android
-   cd android && .\gradlew assembleDebug
-   ```
-3. Готовый APK: `android\app\build\outputs\apk\debug\app-debug.apk` — установите на телефон.
+## Сборка APK (автоматическая, GitHub Actions)
+Локальное окружение (Node.js, Android Studio) **не требуется** — APK собирается автоматически:
+1. Любой push в репозиторий запускает workflow `.github/workflows/build.yml`.
+2. Откройте вкладку **Actions** в репозитории → последний зелёный запуск.
+3. Внизу страницы в разделе **Artifacts** скачайте `godovaya-bibliya-debug-apk` (это zip, внутри `app-debug.apk`).
+4. Установите APK на телефон, разрешив установку из неизвестных источников.
+
+Запустить сборку вручную можно кнопкой **Run workflow** (вкладка Actions → Build APK).
+
+## Локальная сборка (необязательно)
+Если хотите собирать на своём компьютере: установите Node.js LTS, JDK 21 и Android SDK, затем:
+```
+npm install @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/filesystem@7
+npx cap add android
+npx cap sync android
+cd android && .\gradlew assembleDebug
+```
+Готовый APK: `android\app\build\outputs\apk\debug\app-debug.apk`.
 
 ## Как работает
 - При запуске открывается страница сегодняшнего дня плана (`bible.by/plan/main/MM/DD/`), парсятся аудио-ссылки.
