@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Годовая Библия</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <button id="prevDay" class="nav-btn" title="Предыдущий день">‹</button>
+  <div id="dayTitle">…</div>
+  <button id="nextDay" class="nav-btn" title="Следующий день">›</button>
+</header>
+
+<div id="status"></div>
+
+<ul id="trackList"></ul>
+
+<div id="player" class="hidden">
+  <div class="now-playing" id="nowPlaying"></div>
+  <input type="range" id="seek" value="0" min="0" max="100" step="0.1">
+  <div class="time-row"><span id="curTime">0:00</span><span id="durTime">0:00</span></div>
+  <div class="controls">
+    <button id="btnPrev">⏮</button>
+    <button id="btnPlay">▶</button>
+    <button id="btnNext">⏭</button>
+    <button id="btnRepeat">🔁 выкл</button>
+  </div>
+</div>
+
+<audio id="audio"></audio>
+<script src="app.js"></script>
+</body>
+</html>

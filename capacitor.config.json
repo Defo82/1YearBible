@@ -1,0 +1,9 @@
+{
+  "appId": "ru.oneyearbible.app",
+  "appName": "Годовая Библия",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  }
+}

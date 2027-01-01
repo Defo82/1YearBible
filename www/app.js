@@ -1,0 +1,247 @@
+const PLAN_URL = (m, d) => `https://bible.by/plan/main/${m}/${d}/`;
+// Browser-debug fallback: local PHP proxy (see proxy.php). Not used on Android.
+const CORS_PROXY = '/proxy.php?url=';
+
+const audio = document.getElementById('audio');
+const els = {
+  title: document.getElementById('dayTitle'),
+  status: document.getElementById('status'),
+  list: document.getElementById('trackList'),
+  player: document.getElementById('player'),
+  now: document.getElementById('nowPlaying'),
+  seek: document.getElementById('seek'),
+  cur: document.getElementById('curTime'),
+  dur: document.getElementById('durTime'),
+  play: document.getElementById('btnPlay'),
+  prev: document.getElementById('btnPrev'),
+  next: document.getElementById('btnNext'),
+  repeat: document.getElementById('btnRepeat'),
+};
+
+let tracks = [];        // {name, url, file, downloaded}
+let current = -1;
+let repeatMode = 0;     // 0 off, 1 repeat all, 2 repeat one
+let dayOffset = 0;
+
+const pad = n => String(n).padStart(2, '0');
+
+function dayDate(offset) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return d;
+}
+
+function fmt(s) {
+  if (!isFinite(s)) return '0:00';
+  const m = Math.floor(s / 60);
+  return m + ':' + pad(Math.floor(s % 60));
+}
+
+// ---- storage (native Filesystem in Capacitor, in-memory fallback for browser) ----
+const isNative = !!(window.Capacitor && window.Capacitor.isPluginAvailable && window.Capacitor.isPluginAvailable('Filesystem'));
+const memStore = {};
+const DIR = '1YearBible';
+
+async function saveFile(name, blob) {
+  if (isNative) {
+    const { Filesystem, Directory } = window.Capacitor.Plugins;
+    const b64 = await blobToBase64(blob);
+    try {
+      await Filesystem.writeFile({ path: `${DIR}/${name}`, data: b64, directory: Directory.Documents, recursive: true });
+    } catch (e) {
+      await Filesystem.writeFile({ path: `${DIR}/${name}`, data: b64, directory: Directory.Data, recursive: true });
+    }
+  } else {
+    memStore[name] = URL.createObjectURL(blob);
+  }
+}
+
+async function readFile(name) {
+  if (isNative) {
+    const { Filesystem, Directory } = window.Capacitor.Plugins;
+    try {
+      return await Filesystem.readFile({ path: `${DIR}/${name}`, directory: Directory.Documents });
+    } catch (e) {
+      return await Filesystem.readFile({ path: `${DIR}/${name}`, directory: Directory.Data });
+    }
+  }
+  return memStore[name] || null;
+}
+
+async function fileExists(name) {
+  if (isNative) {
+    const { Filesystem, Directory } = window.Capacitor.Plugins;
+    for (const dir of [Directory.Documents, Directory.Data]) {
+      try { await Filesystem.stat({ path: `${DIR}/${name}`, directory: dir }); return true; } catch (e) {}
+    }
+    return false;
+  }
+  return !!memStore[name];
+}
+
+function blobToBase64(blob) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result.split(',')[1]);
+    r.onerror = rej;
+    r.readAsDataURL(blob);
+  });
+}
+
+function trackFileName(t) {
+  const m = t.url.match(/[?&]book=(\d+)&chapter=(\d+)/);
+  return `${m[1]}_${m[2]}.mp3`;
+}
+
+// ---- fetch page ----
+async function fetchPage(url) {
+  const proxied = CORS_PROXY + encodeURIComponent(url);
+  if (isNative) {
+    const r = await fetch(url);
+    if (r.ok) return await r.text();
+  }
+  const r = await fetch(proxied);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return await r.text();
+}
+
+async function fetchAudio(url) {
+  const proxied = CORS_PROXY + encodeURIComponent(url);
+  if (isNative) {
+    const r = await fetch(url);
+    if (r.ok) return await r.blob();
+  }
+  const r = await fetch(proxied);
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return await r.blob();
+}
+
+async function loadDay(offset) {
+  dayOffset = offset;
+  const d = dayDate(offset);
+  const dstr = d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) + (offset === 0 ? ' (сегодня)' : '');
+  els.title.textContent = dstr;
+  els.status.textContent = 'Загрузка…';
+  els.list.innerHTML = '';
+  stopPlayback();
+  try {
+    const html = await fetchPage(PLAN_URL(pad(d.getMonth() + 1), pad(d.getDate())));
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const audios = [...doc.querySelectorAll('audio')];
+    tracks = [];
+    for (const a of audios) {
+      const src = (a.querySelector('source') || a).getAttribute('src');
+      if (!src || !src.includes('audio-stream.php')) continue;
+      const wrap = a.closest('.plan-reading-heading') || a.closest('div,section,li');
+      const h = wrap?.querySelector('h2,h3,b,strong');
+      let name = '';
+      if (h) {
+        const mob = h.querySelector('.mobile');
+        if (mob && mob.textContent.trim()) name = mob.textContent.trim();
+        else {
+          const parts = h.textContent.split('\n').map(s => s.trim()).filter(Boolean);
+          name = parts.length > 1 ? parts.join(' ') : parts[0] || '';
+        }
+      }
+      if (!name) name = `Глава ${tracks.length + 1}`;
+      const full = src.startsWith('http') ? src : 'https://bible.by' + src;
+      tracks.push({ name, url: full, downloaded: false });
+    }
+    if (!tracks.length) throw new Error('Аудио не найдены');
+    els.status.textContent = '';
+    await renderTracks();
+  } catch (e) {
+    els.status.textContent = 'Ошибка загрузки: ' + e.message + '. Проверьте интернет.';
+  }
+}
+
+async function renderTracks() {
+  els.list.innerHTML = '';
+  for (let i = 0; i < tracks.length; i++) {
+    const t = tracks[i];
+    t.file = trackFileName(t);
+    t.downloaded = await fileExists(t.file);
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="track-name"></span><span class="track-state"></span><button class="dl-btn"></button>`;
+    li.querySelector('.track-name').textContent = t.name;
+    const btn = li.querySelector('.dl-btn');
+    const state = li.querySelector('.track-state');
+    const update = () => {
+      btn.textContent = t.downloaded ? 'Слушать' : 'Скачать';
+      btn.classList.toggle('done', t.downloaded);
+      state.textContent = t.downloaded ? 'офлайн' : '';
+    };
+    update();
+    btn.onclick = async () => {
+      if (!t.downloaded) {
+        btn.textContent = '…';
+        try {
+          const blob = await fetchAudio(t.url);
+          await saveFile(t.file, blob);
+          t.downloaded = true;
+          update();
+        } catch (e) { state.textContent = 'ошибка'; }
+        play(i);
+      } else {
+        play(i);
+      }
+    };
+    li.onclick = e => { if (e.target !== btn) play(i); };
+    els.list.appendChild(li);
+  }
+}
+
+// ---- playback ----
+function srcOf(t) {
+  // On Android (native fetch allowed) stream remote directly; in browser use proxy.
+  if (!t.downloaded && !isNative) return CORS_PROXY + encodeURIComponent(t.url);
+  return t.downloaded ? t.localUrl : t.url;
+}
+
+async function play(i) {
+  if (!tracks[i]) return;
+  current = i;
+  const t = tracks[i];
+  if (t.downloaded && !t.localUrl) t.localUrl = await readFile(t.file);
+  els.player.classList.remove('hidden');
+  els.now.textContent = t.name;
+  audio.src = srcOf(t);
+  audio.play();
+}
+
+function stopPlayback() {
+  audio.pause();
+  audio.removeAttribute('src');
+  els.player.classList.add('hidden');
+  current = -1;
+}
+
+els.play.onclick = () => (audio.paused ? audio.play() : audio.pause());
+audio.onplay = () => els.play.textContent = '⏸';
+audio.onpause = () => els.play.textContent = '▶';
+els.next.onclick = () => play((current + 1) % tracks.length);
+els.prev.onclick = () => play((current - 1 + tracks.length) % tracks.length);
+els.repeat.onclick = () => {
+  repeatMode = (repeatMode + 1) % 3;
+  els.repeat.textContent = ['🔁 выкл', '🔁 все', '🔁 одна'][repeatMode];
+  els.repeat.classList.toggle('on', repeatMode > 0);
+};
+audio.loop = false;
+audio.onended = () => {
+  if (repeatMode === 2) { audio.currentTime = 0; audio.play(); }
+  else if (repeatMode === 1) play((current + 1) % tracks.length);
+  else if (current + 1 < tracks.length) play(current + 1);
+};
+audio.ontimeupdate = () => {
+  els.cur.textContent = fmt(audio.currentTime);
+  els.dur.textContent = fmt(audio.duration);
+  els.seek.value = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0;
+};
+els.seek.oninput = () => {
+  if (audio.duration) audio.currentTime = (els.seek.value / 100) * audio.duration;
+};
+
+document.getElementById('prevDay').onclick = () => loadDay(dayOffset - 1);
+document.getElementById('nextDay').onclick = () => loadDay(dayOffset + 1);
+
+loadDay(0);

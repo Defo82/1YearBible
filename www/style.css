@@ -1,0 +1,95 @@
+:root {
+  --bg: #fafafa;
+  --card: #ffffff;
+  --text: #1a1a1a;
+  --muted: #777;
+  --accent: #1a6dd8;
+  --border: #e2e2e2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111;
+    --card: #1d1d1d;
+    --text: #f0f0f0;
+    --muted: #999;
+    --border: #333;
+  }
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  padding-bottom: 120px;
+}
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+#dayTitle { font-weight: 600; text-align: center; flex: 1; }
+.nav-btn {
+  border: none;
+  background: none;
+  font-size: 24px;
+  color: var(--accent);
+  padding: 4px 12px;
+}
+#status {
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+#trackList { list-style: none; }
+#trackList li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+}
+.track-name { flex: 1; }
+.track-state { color: var(--muted); font-size: 12px; }
+.dl-btn {
+  border: 1px solid var(--accent);
+  background: none;
+  color: var(--accent);
+  padding: 6px 12px;
+  border-radius: 16px;
+  font-size: 13px;
+}
+.dl-btn.done {
+  border-color: var(--border);
+  color: var(--muted);
+}
+#player {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+}
+#player.hidden { display: none; }
+.now-playing { font-size: 14px; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.time-row { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); }
+#seek { width: 100%; margin: 4px 0; }
+.controls { display: flex; justify-content: center; align-items: center; gap: 18px; margin-top: 6px; }
+.controls button {
+  border: none;
+  background: none;
+  color: var(--text);
+  font-size: 20px;
+  padding: 6px;
+}
+#btnPlay { font-size: 30px; color: var(--accent); }
+#btnRepeat.on { color: var(--accent); }
