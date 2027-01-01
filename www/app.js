@@ -54,12 +54,23 @@ async function saveFile(name, blob) {
     } catch (e) {
       await Filesystem.writeFile({ path: `${DIR}/${name}`, data: b64, directory: DIR_DATA, recursive: true });
     }
+    blobUrls[name] = URL.createObjectURL(blob);
   } else {
     memStore[name] = URL.createObjectURL(blob);
   }
 }
 
+const blobUrls = {};
+
+function base64ToBlobUrl(b64) {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' }));
+}
+
 async function readFile(name) {
+  if (blobUrls[name]) return blobUrls[name];
   if (isNative) {
     const { Filesystem } = window.Capacitor.Plugins;
     let result;
@@ -70,7 +81,8 @@ async function readFile(name) {
     }
     const data = typeof result === 'string' ? result : result.data;
     if (typeof data === 'string' && data.startsWith('blob:')) return data;
-    return `data:audio/mpeg;base64,${data}`;
+    blobUrls[name] = base64ToBlobUrl(data);
+    return blobUrls[name];
   }
   return memStore[name] || null;
 }
