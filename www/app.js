@@ -93,12 +93,29 @@ function trackFileName(t) {
   return `${m[1]}_${m[2]}.mp3`;
 }
 
+const BROWSER_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
+  'Accept': 'text/html,audio/*,*/*;q=0.5',
+  'Accept-Language': 'ru-RU,ru;q=0.9',
+  'Referer': 'https://bible.by/',
+};
+
+// ---- fetch (native: CapacitorHttp with browser headers, since bible.by rejects plain requests) ----
+async function nativeRequest(url, responseType) {
+  const { CapacitorHttp } = window.Capacitor.Plugins;
+  const opts = { url, method: 'GET', headers: { ...BROWSER_HEADERS }, readTimeout: 120000, connectTimeout: 30000 };
+  if (responseType === 'binary') opts.responseType = 'arraybuffer';
+  const r = await CapacitorHttp.request(opts);
+  if (r.status !== 200) throw new Error('HTTP ' + r.status);
+  return r;
+}
+
 // ---- fetch page ----
 async function fetchPage(url) {
   const proxied = CORS_PROXY + encodeURIComponent(url);
   if (isNative) {
-    const r = await fetch(url);
-    if (r.ok) return await r.text();
+    const r = await nativeRequest(url, 'text');
+    return typeof r.data === 'string' ? r.data : String(r.data);
   }
   const r = await fetch(proxied);
   if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -108,8 +125,8 @@ async function fetchPage(url) {
 async function fetchAudio(url) {
   const proxied = CORS_PROXY + encodeURIComponent(url);
   if (isNative) {
-    const r = await fetch(url);
-    if (r.ok) return await r.blob();
+    const r = await nativeRequest(url, 'binary');
+    return new Blob([r.data], { type: 'audio/mpeg' });
   }
   const r = await fetch(proxied);
   if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -169,32 +186,35 @@ async function renderTracks() {
     const update = () => {
       btn.textContent = t.downloaded ? 'Слушать' : 'Скачать';
       btn.classList.toggle('done', t.downloaded);
-      state.textContent = t.downloaded ? 'офлайн' : '';
+      state.textContent = t.downloaded ? 'офлайн' : 'нужно скачать';
     };
     update();
     btn.onclick = async () => {
       if (!t.downloaded) {
         btn.textContent = '…';
+        btn.disabled = true;
         try {
           const blob = await fetchAudio(t.url);
           await saveFile(t.file, blob);
           t.downloaded = true;
           update();
-        } catch (e) { state.textContent = 'ошибка'; }
-        play(i);
+        } catch (e) {
+          state.textContent = 'ошибка: ' + (e.message || 'сеть');
+        }
+        btn.disabled = false;
+        if (t.downloaded) play(i);
       } else {
         play(i);
       }
     };
-    li.onclick = e => { if (e.target !== btn) play(i); };
+    li.onclick = e => { if (e.target !== btn && t.downloaded) play(i); };
     els.list.appendChild(li);
   }
 }
 
 // ---- playback ----
 function srcOf(t) {
-  // On Android (native fetch allowed) stream remote directly; in browser use proxy.
-  if (!t.downloaded && !isNative) return CORS_PROXY + encodeURIComponent(t.url);
+  // Playback only from downloaded files: bible.by blocks direct audio streaming from WebView.
   return t.downloaded ? t.localUrl : t.url;
 }
 
@@ -219,8 +239,14 @@ function stopPlayback() {
 els.play.onclick = () => (audio.paused ? audio.play() : audio.pause());
 audio.onplay = () => els.play.textContent = '⏸';
 audio.onpause = () => els.play.textContent = '▶';
-els.next.onclick = () => play((current + 1) % tracks.length);
-els.prev.onclick = () => play((current - 1 + tracks.length) % tracks.length);
+els.next.onclick = () => playNext(1);
+els.prev.onclick = () => playNext(-1);
+function playNext(dir) {
+  for (let step = 1; step <= tracks.length; step++) {
+    const i = (current + dir * step + tracks.length) % tracks.length;
+    if (tracks[i].downloaded) { play(i); return; }
+  }
+}
 els.repeat.onclick = () => {
   repeatMode = (repeatMode + 1) % 3;
   els.repeat.textContent = ['🔁 выкл', '🔁 все', '🔁 одна'][repeatMode];
@@ -230,7 +256,7 @@ audio.loop = false;
 audio.onended = () => {
   if (repeatMode === 2) { audio.currentTime = 0; audio.play(); }
   else if (repeatMode === 1) play((current + 1) % tracks.length);
-  else if (current + 1 < tracks.length) play(current + 1);
+  else if (current + 1 < tracks.length && tracks[current + 1].downloaded) play(current + 1);
 };
 audio.ontimeupdate = () => {
   els.cur.textContent = fmt(audio.currentTime);
