@@ -147,8 +147,10 @@ async function fetchPage(url) {
 async function fetchAudio(url) {
   const proxied = CORS_PROXY + encodeURIComponent(url);
   if (isNative) {
+    // CapacitorHttp returns binary as base64 TEXT, not an ArrayBuffer.
     const r = await nativeRequest(url, 'binary');
-    return new Blob([r.data], { type: 'audio/mpeg' });
+    const data = typeof r.data === 'string' ? r.data : r.data.data || '';
+    return await (await fetch('data:audio/mpeg;base64,' + data)).blob();
   }
   const r = await fetch(proxied);
   if (!r.ok) throw new Error('HTTP ' + r.status);
